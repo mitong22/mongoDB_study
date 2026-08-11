@@ -17,14 +17,19 @@ db.getCollection('reservations').countDocuments({});
 // [1] 비교 연산자 (2장)
 // ------------------------------------------------------------
 // 2-1. 요금 10,000원 이하
+db.getCollection('programs').find({fee: {$lte: 10000}});
 
-// 직접 작성: 요금 5,000원 이상 12,000원 이하
+// 직접 작성: 요금 5,000원 이상 12,000원 이하 
 // TODO
+// 이상: $gte, 이하: $lte
+db.getCollection('programs').find({fee: {$lte: 12000, $gte: 5000}});
 
 // 2-2. 경곗값 포함 여부
+// 초과: $gt, 미만: $lt
+db.getCollection('programs').find({fee: {$lte: 12000, $gte: 5000}});
 
-
-// 2-3. 같지 않음
+// 2-3. 같지 않음: $ne
+db.getCollection('programs').fine({fee: {$ne: 0}});
 
 // 직접 작성: 지역이 수원이 아닌 프로그램
 // TODO
