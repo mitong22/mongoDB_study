@@ -55,6 +55,7 @@ db.getCollection('programs').aggregate([
 // ------------------------------------------------------------
 // 현재 신청 상태인 예약은 총 몇 건인지 먼저 확인
 db.getCollection('reservations').countDocuments({ status: '신청' });
+db.getCollection('reservations').find({});
 db.getCollection('reservations').aggregate([
   // $match: 조건에 맞는 문서만 다음 stage로 전달
   // 취소 예약은 lookup 전에 제외해서 불필요한 연결 작업을 줄임
@@ -87,10 +88,32 @@ db.getCollection('reservations').insertOne({
   status: '신청'
 });
 
+db.getCollection('reservations').find({});
+db.getCollection('reservations').countDocuments({});
+
+db.getCollection('participants').find({});
+
+db.getCollection('reservations').updateOne(
+  {reservationId: 'R-003'},
+  {$set: {participantId: 'P-019'}}
+);
+
 
 // INNER JOIN
 // 기본 $unwind는 participantInfo가 빈 배열이면 해당 예약을 결과에서 제외
 // 따라서 참가자 정보가 실제로 연결되는 예약만 남음
+
+db.getCollection('reservations').aggregate([
+  { $lookup: {
+    from: 'participants',
+    localField: 'participantId',
+    foreignField: 'participantId',
+    as: 'participantInfo'
+  } },
+  { $unwind: '$participantInfo' }
+]);
+
+
 db.getCollection('reservations').aggregate([
   { $lookup: {
     from: 'participants',
@@ -101,6 +124,7 @@ db.getCollection('reservations').aggregate([
   { $unwind: '$participantInfo' },
   { $count: 'resultCount' }
 ]);
+
 
 // LEFT JOIN
 // preserveNullAndEmptyArrays: true -> 연결 정보가 없어도 원본 예약을 남김
@@ -174,32 +198,46 @@ db.getCollection('reservations').aggregate([
   { $sort: { reservationCount: -1 } }
 ]);
 
-// 요청 3. 프로그램별 신청 건수 + 프로그램 이름
-// 처리 순서: 신청만 남김 -> programId별 집계 -> programs 연결 -> 결과 모양 정리
+// 요청 3. 현재 신청 기준 프로그램별 신청 건수 + 프로그램 이름
+// 시작할 컬렉션: reservations
+// 필요한 스테이지: $match -> $group -> $lookup -> $unwind -> $project -> $sort
 db.getCollection('reservations').aggregate([
-  // 취소 예약 제외
+  // 1. $match: 취소 예약을 제외하고 현재 '신청' 상태만 남김
   { $match: { status: '신청' } },
-  // 프로그램별 신청 건수 계산, 이때 결과의 _id가 programId가 됨
+
+  // 2. $group: 같은 programId끼리 묶고 신청 건수를 셈
+  // group 결과의 _id에는 programId가 들어감
   { $group: { _id: '$programId', reservationCount: { $sum: 1 } } },
-  // group 결과의 _id와 programs.programId를 연결
+
+  // 3. $lookup: group 결과의 _id와 programs.programId를 연결
+  // 프로그램 이름은 reservations에 없으므로 programs에서 가져옴
   { $lookup: {
     from: 'programs',
     localField: '_id',
     foreignField: 'programId',
     as: 'programInfo'
   } },
-  // programInfo는 배열이므로 풀어서 programName에 접근
+
+  // 4. $unwind: lookup 결과인 programInfo 배열을 풀어서 programName에 접근
   { $unwind: '$programInfo' },
-  // 결과에 필요한 field만 표시하고 _id를 programId라는 이름으로 변경
+
+  // 5. $project: 필요한 field만 표시
+  // group 결과의 _id를 programId라는 이름으로 바꿔서 보여줌
   { $project: {
     _id: 0,
     programId: '$_id',
     programName: '$programInfo.programName',
     reservationCount: 1
   } },
-  // 신청 건수 내림차순, 건수가 같으면 programId 오름차순
+
+  // 6. $sort: 신청 건수 내림차순, 건수가 같으면 programId 오름차순
   { $sort: { reservationCount: -1, programId: 1 } }
 ]);
+
+// 예상 결과
+// PG-004: 4건
+// PG-005, PG-007: 각 3건
+// PG-001, PG-002, PG-003, PG-006: 각 2건
 
 // ------------------------------------------------------------
 // [7] 마무리 확인 (9장)

@@ -20,28 +20,93 @@ db.getCollection('reservations').countDocuments({});     // 22
 // ------------------------------------------------------------
 
 // 3-0. '취소처리중' 상태를 검증 규칙에 추가
+db.runCommand({
+  collMod: 'reservations',
+  validator: {
+    $jsonSchema: {
+      bsonType: 'object',
+      required: ['reservationId', 'participantId', 'programId', 'scheduleId', 'status'],
+      properties: {
+        status: {
+          enum: ['신청', '취소처리중', '취소'],
+          description: "'status'는 '신청', '취소처리중', '취소'만 허용합니다."
+        }
+      }
+    }
+  }
+});
 
-
+db.runCommand(
+    {
+        collMode: 'reservations',
+        validator: {
+            $jsonSchema: {
+                bsonType: 'object',
+                required: ['reservationId', 'participantId', 'programId', 'scheduleId', 'status'],
+                properties: {
+                    status: {
+                        enum: ['신청', '취소처리중', '취소'],
+                        description: "'status는 '신청', '취소처리중', '취소'만 허용 합니다."
+                    }
+                }
+            }
+        }
+    }
+)
 
 
 // 3-1. 연습용 예약 만들기
+db.getCollection('reservations').find({});
+
+db.getCollection('reservations').insertOne({
+    reservationId: 'R-903',
+    participantId: 'P-013',
+    programId: 'PG-002',
+    scheduleId: 'S-003',
+    appliedAt: '2026-08-21 10:00',
+    status: '신청'
+});
 
 
 
 // 3-2. 1단계: 중간 상태로 표시
-
-
+db.getCollection('reservations').updateOne(
+    {reservationId: 'R-903'},
+    {$set: {
+        status: '취소처리중'
+    }}
+);
+db.getCollection('reservations').find({ reservationId: 'R-903'});
 
 // 3-3. 2단계: 정원 되돌리기 ($inc)
-
-
+db.getCollection('programs').find({});
+db.getCollection('programs').updateOne(
+    {programId: 'PG-002', 'schedules.scheduleId': 'S-003'},
+    {$inc: {
+        'schedules.$.capacity': 1
+    }}
+);
+db.getCollection('programs').find({programId: 'PG-002'});
 
 // 3-4. 3단계: 최종 상태로 확정
 
-
-
+db.getCollection('reservations').updateOne(
+  { reservationId: 'R-903' },
+  { $set: { status: '취소' } }
+);
 
 // 3-5. 실습 데이터 정리
+db.getCollection('programs').updateOne(
+    {programId: 'PG-002', 'schedules.scheduleId': 'S-003'},
+    {$inc: {'schedules.$.capacity': -1}}
+);
+
+db.getCollection('reservations').deleteOne({ reservationId: 'R-903' });
+
+db.getCollection('reservations').countDocuments({});
+
+
+db.getCollection('programs').find({programId: 'PG-002'});
 
 
 
