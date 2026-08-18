@@ -116,7 +116,9 @@ db.getCollection('programs').find({programId: 'PG-002'});
 // ------------------------------------------------------------
 // mongoexport --db=culture_program_service --collection=programs --out=programs_backup.json
 // 실행 후 programs_backup.json 파일에 프로그램 7건이 있어야 합니다.
+db.getCollection('programs').find({});
 
+db.getCollection('programs').deleteOne({programId: 'PG-999'});
 
 // ------------------------------------------------------------
 // [3] 컬렉션 삭제 후 복원 (5장)
@@ -139,9 +141,19 @@ db.getCollection('programs').find({programId: 'PG-002'});
 
 use('culture_program_migrated');
 db.getCollection('programs').countDocuments({});       // 6
-db.getCollection('participants').countDocuments({});    // 20
+db.getCollection('participants') .countDocuments({});    // 20
 db.getCollection('reservations').countDocuments({});     // 4
 db.getCollection('programs').findOne({ programId: 'PG-001' });
 
 use('culture_program_migrated');
 db.getCollection('reservations').findOne({ reservationId: 'R-001' });
+
+
+
+use('culture_program_migrated');
+db.getCollection('programs').countDocuments({});       // 6
+db.getCollection('participants').countDocuments({});    // 20
+db.getCollection('reservations').countDocuments({});     // 4
+db.getCollection('reservations').find({});     // 4
+
+db.getCollection('programs').findOne({ programId: 'PG-001' });
